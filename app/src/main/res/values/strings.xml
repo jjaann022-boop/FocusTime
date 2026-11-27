@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">وقت التركيز</string>
-    <string name="service_info">يعرف اسم التطبيق المفتوح فقط، ليرجعك للشاشة الرئيسية إذا فتحت تطبيقاً محظوراً وقت الدراسة. لا يقرأ محتوى الشاشة ولا يرسل أي بيانات.</string>
+    <string name="app_name">FocusTime</string>
+    <string name="service_info">FocusTime only checks which app is open, so it can send you to the home screen when you open a blocked app during focus time. It does not read screen content or send any data.</string>
 </resources>

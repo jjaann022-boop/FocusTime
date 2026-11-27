@@ -5,9 +5,11 @@ import android.app.AlertDialog;
 import android.app.TimePickerDialog;
 import android.content.Intent;
 import android.content.pm.ResolveInfo;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.provider.Settings;
-import android.view.View;
+import android.view.Gravity;
 import android.widget.*;
 import java.util.*;
 
@@ -15,17 +17,55 @@ public class MainActivity extends Activity {
     private LinearLayout root;
     private boolean schoolTab = Store.isSchoolDay();
 
+    private static final int BG = 0xFF0F1220, CARD = 0xFF1A1F33, ACCENT = 0xFF7C5CFF,
+            CYAN = 0xFF16C7D9, WHITE = 0xFFF4F5FF, GREY = 0xFFA6ACC8,
+            GREEN = 0xFF4ADE9A, ORANGE = 0xFFFFB454;
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
+        FrameLayout frame = new FrameLayout(this);
+        frame.setBackgroundColor(BG);
+        frame.setFitsSystemWindows(true);
         ScrollView scroll = new ScrollView(this);
-        scroll.setFitsSystemWindows(true);
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        int pad = (int) (16 * getResources().getDisplayMetrics().density);
-        root.setPadding(pad, pad, pad, pad);
+        root.setPadding(dp(18), dp(18), dp(18), dp(32));
         scroll.addView(root);
-        setContentView(scroll);
+        frame.addView(scroll);
+        setContentView(frame);
+        if (state == null) showIntro(frame);
+    }
+
+    /** Short animated welcome screen. Tap it to skip. */
+    private void showIntro(FrameLayout frame) {
+        LinearLayout intro = new LinearLayout(this);
+        intro.setOrientation(LinearLayout.VERTICAL);
+        intro.setGravity(Gravity.CENTER);
+        intro.setBackgroundColor(BG);
+        intro.setClickable(true);
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.ic_app);
+        intro.addView(logo, new LinearLayout.LayoutParams(dp(120), dp(120)));
+        TextView title = label("FocusTime", 32, WHITE, true);
+        TextView slogan = label("Study now. Enjoy later.", 16, GREY, false);
+        for (TextView t : new TextView[]{title, slogan}) {
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(0, dp(12), 0, 0);
+            t.setAlpha(0f);
+            intro.addView(t);
+        }
+        frame.addView(intro);
+        logo.setScaleX(0.3f);
+        logo.setScaleY(0.3f);
+        logo.animate().scaleX(1f).scaleY(1f).rotationBy(360f).setDuration(800).start();
+        title.animate().alpha(1f).setStartDelay(500).setDuration(500).start();
+        slogan.animate().alpha(1f).setStartDelay(900).setDuration(500).start();
+        Runnable close = () -> intro.animate().alpha(0f).setDuration(300)
+                .withEndAction(() -> frame.removeView(intro)).start();
+        intro.setOnClickListener(v -> close.run());
+        intro.postDelayed(close, 2200);
     }
 
     @Override protected void onResume() {
@@ -35,70 +75,155 @@ public class MainActivity extends Activity {
 
     private void draw() {
         root.removeAllViews();
-        text("وقت التركيز", 26);
-        text(Store.lockedNow(this) ? "🔒 هلأ وقت تركيز" : "🔓 هلأ التطبيقات مفتوحة", 18);
+        root.addView(label("FocusTime", 30, WHITE, true));
+        root.addView(label("Blocks distracting apps while you study", 15, GREY, false));
 
+        boolean locked = Store.lockedNow(this);
         String enabled = Settings.Secure.getString(getContentResolver(),
                 Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
         boolean on = enabled != null && enabled.contains(getPackageName() + "/");
-        text(on ? "✅ خدمة القفل شغالة" : "⚠️ خدمة القفل مطفية، فعّلها من الزر", 16);
-        if (!on) button("تفعيل خدمة القفل", () -> new AlertDialog.Builder(this)
+        int count = Store.blocked(this).size();
+
+        LinearLayout hero = card(new int[]{ACCENT, locked ? ACCENT : CYAN});
+        hero.addView(label(locked ? "🔒 Focus time" : "🎮 Free time", 24, WHITE, true));
+        String status = !on ? "The blocker is off. Finish step 1."
+                : count == 0 ? "No apps chosen yet. Finish step 2."
+                : locked ? "Your chosen apps are blocked now." : "All your apps are open now.";
+        hero.addView(label(status, 15, WHITE, false));
+
+        section("1. Turn on the blocker");
+        LinearLayout first = card(new int[]{CARD, CARD});
+        first.addView(label(on ? "✅ Blocker is on" : "⚠️ Blocker is off", 16, on ? GREEN : ORANGE, true));
+        if (!on) button(first, "Turn it on", ACCENT, () -> new AlertDialog.Builder(this)
+                .setTitle("Allow the blocker")
                 .setMessage(getString(R.string.service_info))
-                .setPositiveButton("فتح الإعدادات", (d, w) ->
+                .setPositiveButton("Open settings", (d, w) ->
                         startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
-                .setNegativeButton("إلغاء", null).show());
+                .setNegativeButton("Cancel", null).show());
 
-        button("اختيار التطبيقات المقفولة (" + Store.blocked(this).size() + ")", this::pickApps);
+        section("2. Choose apps to block");
+        LinearLayout second = card(new int[]{CARD, CARD});
+        second.addView(label(count + (count == 1 ? " app selected" : " apps selected"), 16, WHITE, true));
+        button(second, "Choose apps", ACCENT, this::pickApps);
 
-        text("روتيني", 22);
-        button(schoolTab ? "عرض: يوم مدرسة (اضغط للعطلة)" : "عرض: يوم عطلة (اضغط للمدرسة)", () -> {
-            schoolTab = !schoolTab;
-            draw();
-        });
+        section("3. Plan your day");
+        root.addView(label("Tap a block to edit it. Apps are blocked only during 🔒 blocks. "
+                + "Weekend is Friday and Saturday.", 14, GREY, false));
+        LinearLayout tabs = new LinearLayout(this);
+        tab(tabs, "School day", true);
+        tab(tabs, "Weekend", false);
+        root.addView(tabs, spaced());
 
         List<Store.Item> items = Store.items(this);
         for (Store.Item item : items) {
             if (item.school != schoolTab) continue;
-            button((item.lock ? "🔒 " : "🔓 ") + item.name + "\n"
-                    + "من " + time(item.start) + " إلى " + time(item.end), () -> edit(items, item));
+            LinearLayout c = card(new int[]{CARD, CARD});
+            c.addView(label(item.name, 17, WHITE, true));
+            c.addView(label(time(item.start) + " – " + time(item.end), 15, GREY, false));
+            c.addView(label(item.lock ? "🔒 Apps blocked" : "🔓 Apps open", 14,
+                    item.lock ? ORANGE : GREEN, false));
+            c.setOnClickListener(v -> edit(items, item));
         }
-        button("+ إضافة فقرة", () -> {
-            Store.Item item = new Store.Item("فقرة جديدة", 1200, 1260, schoolTab, false);
-            items.add(item);
-            Store.save(this, items);
+        button(root, "+ Add block", ACCENT, () -> {
+            // Saved only if the user presses Save.
+            Store.Item item = new Store.Item("New block", 1200, 1260, schoolTab, true);
             edit(items, item);
         });
+    }
+
+    private void tab(LinearLayout tabs, String name, boolean school) {
+        Button b = button(tabs, name, schoolTab == school ? ACCENT : CARD, () -> {
+            schoolTab = school;
+            draw();
+        });
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(48), 1);
+        p.setMargins(dp(4), 0, dp(4), 0);
+        b.setLayoutParams(p);
+    }
+
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density);
+    }
+
+    private GradientDrawable shape(int[] colors) {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);
+        g.setCornerRadius(dp(18));
+        return g;
+    }
+
+    private LinearLayout.LayoutParams spaced() {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.setMargins(0, dp(12), 0, 0);
+        return p;
+    }
+
+    private LinearLayout card(int[] colors) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(dp(18), dp(14), dp(18), dp(14));
+        c.setBackground(shape(colors));
+        root.addView(c, spaced());
+        return c;
+    }
+
+    private TextView label(String s, int size, int color, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setPadding(0, dp(3), 0, dp(3));
+        return t;
+    }
+
+    private void section(String s) {
+        TextView t = label(s, 20, WHITE, true);
+        t.setPadding(0, dp(24), 0, 0);
+        root.addView(t);
+    }
+
+    private Button button(LinearLayout parent, String s, int color, Runnable action) {
+        Button b = new Button(this);
+        b.setText(s);
+        b.setAllCaps(false);
+        b.setTextSize(16);
+        b.setTextColor(WHITE);
+        b.setBackground(shape(new int[]{color, color}));
+        b.setStateListAnimator(null);
+        b.setOnClickListener(v -> action.run());
+        parent.addView(b, spaced());
+        return b;
     }
 
     private void edit(List<Store.Item> items, Store.Item item) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         EditText name = new EditText(this);
         name.setText(item.name);
         box.addView(name);
         int[] times = {item.start, item.end};
-        box.addView(timeButton("البداية: ", times, 0));
-        box.addView(timeButton("النهاية: ", times, 1));
+        box.addView(timeButton("Start: ", times, 0));
+        box.addView(timeButton("End: ", times, 1));
         CheckBox lock = new CheckBox(this);
-        lock.setText("اقفل التطبيقات بهالفترة");
+        lock.setText("Block apps during this time");
         lock.setChecked(item.lock);
         box.addView(lock);
-        new AlertDialog.Builder(this).setTitle("تعديل الفقرة").setView(box)
-                .setPositiveButton("حفظ", (d, w) -> {
+        new AlertDialog.Builder(this).setTitle("Edit block").setView(box)
+                .setPositiveButton("Save", (d, w) -> {
                     item.name = name.getText().toString();
                     item.start = times[0];
                     item.end = times[1];
                     item.lock = lock.isChecked();
+                    if (!items.contains(item)) items.add(item);
                     Store.save(this, items);
                     draw();
                 })
-                .setNeutralButton("حذف", (d, w) -> {
+                .setNeutralButton("Delete", (d, w) -> {
                     items.remove(item);
                     Store.save(this, items);
                     draw();
                 })
-                .setNegativeButton("إلغاء", (d, w) -> draw()).show();
+                .setNegativeButton("Cancel", (d, w) -> draw()).show();
     }
 
     private Button timeButton(String label, int[] times, int index) {
@@ -129,35 +254,19 @@ public class MainActivity extends Activity {
             names[i] = apps.get(packages.get(i));
             checked[i] = chosen.contains(packages.get(i));
         }
-        new AlertDialog.Builder(this).setTitle("شو بدك تقفل وقت الدراسة؟")
+        new AlertDialog.Builder(this).setTitle("Block these during focus time")
                 .setMultiChoiceItems(names, checked, (d, i, isChecked) -> {
                     if (isChecked) chosen.add(packages.get(i));
                     else chosen.remove(packages.get(i));
                 })
-                .setPositiveButton("حفظ", (d, w) -> {
+                .setPositiveButton("Save", (d, w) -> {
                     Store.saveBlocked(this, chosen);
                     draw();
                 })
-                .setNegativeButton("إلغاء", null).show();
+                .setNegativeButton("Cancel", null).show();
     }
 
     private static String time(int minute) {
         return String.format(Locale.US, "%02d:%02d", minute / 60, minute % 60);
-    }
-
-    private void text(String s, int size) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextSize(size);
-        t.setPadding(0, 12, 0, 12);
-        root.addView(t);
-    }
-
-    private void button(String s, Runnable action) {
-        Button b = new Button(this);
-        b.setText(s);
-        b.setAllCaps(false);
-        b.setOnClickListener(v -> action.run());
-        root.addView(b);
     }
 }

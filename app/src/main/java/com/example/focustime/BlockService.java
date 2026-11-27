@@ -45,7 +45,7 @@ public class BlockService extends AccessibilityService {
         if (Store.blocked(this).contains(current) && Store.lockedNow(this)) {
             current = "";
             performGlobalAction(GLOBAL_ACTION_HOME);
-            Toast.makeText(this, "هلأ وقت التركيز 💪 التطبيق مقفول", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Focus time 💪 This app is blocked", Toast.LENGTH_SHORT).show();
         }
     }
 

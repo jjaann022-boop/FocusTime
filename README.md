@@ -1,16 +1,14 @@
-# وقت التركيز (Android 8+)
+# FocusTime (Android 8+)
 
-تطبيق صغير: تحدد روتينك (ليوم المدرسة ويوم العطلة: الجمعة والسبت) والتطبيقات المقفولة.
-خلال أي فترة عليها 🔒 يرجعك للشاشة الرئيسية إذا فتحت تطبيقاً مقفولاً. خارجها كل شيء مفتوح.
+Plan your routine and block distracting apps while you study.
+Apps are blocked only during blocks marked 🔒. Weekend is Friday and Saturday.
 
-## التنزيل
-Actions > Build APK > آخر تشغيل ناجح > نزّل `FocusTime-apk` وفك الضغط وثبّت `app-debug.apk`.
+## Install
+Actions > Build APK > latest successful run > download `FocusTime-apk`, unzip, install `app-debug.apk`.
+Each build has a new signing key, so uninstall the old version first (settings are reset).
 
-## التفعيل
-افتح التطبيق، اضغط "تفعيل خدمة القفل"، وفعّل "وقت التركيز" من إعدادات إمكانية الوصول.
-على Android 13 وما بعده، إذا ظهر الخيار رمادياً: معلومات التطبيق > ⋮ > السماح بالإعدادات المقيّدة.
+## Turn on
+Open the app, tap "Turn it on", and enable FocusTime in Accessibility settings.
+On Android 13+, if it is greyed out: App info > ⋮ > Allow restricted settings.
 
-## ملاحظات
-- التطبيق لا يتصل بالإنترنت ولا يقرأ محتوى الشاشة.
-- يمكنك إيقافه من الإعدادات بأي وقت.
-- كل بناء يوقَّع بمفتاح جديد، فقبل تثبيت نسخة أحدث احذف القديمة (ستُمسح الإعدادات).
+The app has no internet permission and does not read screen content.

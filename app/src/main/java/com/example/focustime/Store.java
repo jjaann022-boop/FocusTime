@@ -25,12 +25,12 @@ final class Store {
         String text = prefs(c).getString("items", null);
         List<Item> list = new ArrayList<>();
         if (text == null) {
-            list.add(new Item("دراسة ووظائف", 870, 990, true, true));
-            list.add(new Item("برمجة وإنكليزي", 1020, 1080, true, true));
-            list.add(new Item("وقت فراغ", 1140, 1290, true, false));
-            list.add(new Item("دراسة ووظائف", 600, 690, false, true));
-            list.add(new Item("برمجة", 720, 780, false, true));
-            list.add(new Item("وقت فراغ", 960, 1290, false, false));
+            list.add(new Item("Study & homework", 870, 990, true, true));
+            list.add(new Item("Coding & English", 1020, 1080, true, true));
+            list.add(new Item("Free time", 1140, 1290, true, false));
+            list.add(new Item("Study & homework", 600, 690, false, true));
+            list.add(new Item("Coding", 720, 780, false, true));
+            list.add(new Item("Free time", 960, 1290, false, false));
             return list;
         }
         for (String line : text.split("\n")) {
