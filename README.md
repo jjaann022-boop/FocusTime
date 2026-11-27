@@ -1,7 +1,7 @@
 # FocusTime (Android 8+)
 
 Plan your routine and block distracting apps while you study.
-Apps are blocked only during blocks marked 🔒. Weekend is Friday and Saturday.
+Apps are blocked only during blocks marked 🔒. Each day of the week has its own routine.
 
 ## Install
 Actions > Build APK > latest successful run > download `FocusTime-apk`, unzip, install `app-debug.apk`.

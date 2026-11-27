@@ -7,13 +7,10 @@ import java.util.*;
 /** Saves the routine and the blocked apps on the phone. */
 final class Store {
     static final class Item {
-        String name; int start, end; boolean school, lock;
-        Item(String name, int start, int end, boolean school, boolean lock) {
-            this.name = name; this.start = start; this.end = end;
-            this.school = school; this.lock = lock;
-        }
-        boolean covers(int minute) {
-            return start <= end ? minute >= start && minute < end : minute >= start || minute < end;
+        String name; int day, start, end; boolean lock;
+        /** day uses Calendar numbers: 1 = Sunday ... 7 = Saturday. */
+        Item(String name, int day, int start, int end, boolean lock) {
+            this.name = name; this.day = day; this.start = start; this.end = end; this.lock = lock;
         }
     }
 
@@ -21,22 +18,23 @@ final class Store {
         return c.getSharedPreferences("focus", Context.MODE_PRIVATE);
     }
 
+    /** All blocks of the whole week. */
     static List<Item> items(Context c) {
-        String text = prefs(c).getString("items", null);
+        String text = prefs(c).getString("week", null);
         List<Item> list = new ArrayList<>();
         if (text == null) {
-            list.add(new Item("Study & homework", 870, 990, true, true));
-            list.add(new Item("Coding & English", 1020, 1080, true, true));
-            list.add(new Item("Free time", 1140, 1290, true, false));
-            list.add(new Item("Study & homework", 600, 690, false, true));
-            list.add(new Item("Coding", 720, 780, false, true));
-            list.add(new Item("Free time", 960, 1290, false, false));
+            for (int day = Calendar.SUNDAY; day <= Calendar.SATURDAY; day++) {
+                boolean weekend = day == Calendar.FRIDAY || day == Calendar.SATURDAY;
+                list.add(new Item("Study & homework", day, weekend ? 600 : 870, weekend ? 690 : 990, true));
+                list.add(new Item("Coding", day, weekend ? 720 : 1020, weekend ? 780 : 1080, true));
+                list.add(new Item("Free time", day, weekend ? 960 : 1140, 1290, false));
+            }
             return list;
         }
         for (String line : text.split("\n")) {
-            String[] p = line.split("\t");
+            String[] p = line.split("\t", 5);
             if (p.length == 5) list.add(new Item(p[4], Integer.parseInt(p[0]),
-                    Integer.parseInt(p[1]), p[2].equals("1"), p[3].equals("1")));
+                    Integer.parseInt(p[1]), Integer.parseInt(p[2]), p[3].equals("1")));
         }
         return list;
     }
@@ -45,11 +43,11 @@ final class Store {
         Collections.sort(list, (a, b) -> a.start - b.start);
         StringBuilder s = new StringBuilder();
         for (Item i : list) {
-            s.append(i.start).append('\t').append(i.end).append('\t')
-             .append(i.school ? 1 : 0).append('\t').append(i.lock ? 1 : 0).append('\t')
+            s.append(i.day).append('\t').append(i.start).append('\t').append(i.end).append('\t')
+             .append(i.lock ? 1 : 0).append('\t')
              .append(i.name.replace('\t', ' ').replace('\n', ' ')).append('\n');
         }
-        prefs(c).edit().putString("items", s.toString()).apply();
+        prefs(c).edit().putString("week", s.toString()).apply();
     }
 
     static Set<String> blocked(Context c) {
@@ -60,17 +58,22 @@ final class Store {
         prefs(c).edit().putStringSet("blocked", new HashSet<>(set)).apply();
     }
 
-    /** Friday and Saturday are the weekend. */
-    static boolean isSchoolDay() {
-        int d = Calendar.getInstance().get(Calendar.DAY_OF_WEEK);
-        return d != Calendar.FRIDAY && d != Calendar.SATURDAY;
+    static int today() {
+        return Calendar.getInstance().get(Calendar.DAY_OF_WEEK);
     }
 
     static boolean lockedNow(Context c) {
         Calendar now = Calendar.getInstance();
         int minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
-        boolean school = isSchoolDay();
-        for (Item i : items(c)) if (i.school == school && i.lock && i.covers(minute)) return true;
+        int today = now.get(Calendar.DAY_OF_WEEK);
+        int yesterday = today == Calendar.SUNDAY ? Calendar.SATURDAY : today - 1;
+        for (Item i : items(c)) {
+            if (!i.lock) continue;
+            boolean overnight = i.end < i.start;
+            if (i.day == today && minute >= i.start && (overnight || minute < i.end)) return true;
+            // A block that passes midnight continues into the next day.
+            if (overnight && i.day == yesterday && minute < i.end) return true;
+        }
         return false;
     }
 }

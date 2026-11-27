@@ -15,7 +15,9 @@ import java.util.*;
 
 public class MainActivity extends Activity {
     private LinearLayout root;
-    private boolean schoolTab = Store.isSchoolDay();
+    private static final String[] DAYS = {"Sunday", "Monday", "Tuesday", "Wednesday",
+            "Thursday", "Friday", "Saturday"};
+    private int selectedDay = Store.today();
 
     private static final int BG = 0xFF0F1220, CARD = 0xFF1A1F33, ACCENT = 0xFF7C5CFF,
             CYAN = 0xFF16C7D9, WHITE = 0xFFF4F5FF, GREY = 0xFFA6ACC8,
@@ -38,34 +40,24 @@ public class MainActivity extends Activity {
         if (state == null) showIntro(frame);
     }
 
-    /** Short animated welcome screen. Tap it to skip. */
+    /** Blocks build the app name. Tap to skip. */
     private void showIntro(FrameLayout frame) {
-        LinearLayout intro = new LinearLayout(this);
-        intro.setOrientation(LinearLayout.VERTICAL);
-        intro.setGravity(Gravity.CENTER);
+        FrameLayout intro = new FrameLayout(this);
         intro.setBackgroundColor(BG);
         intro.setClickable(true);
-        ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.ic_app);
-        intro.addView(logo, new LinearLayout.LayoutParams(dp(120), dp(120)));
-        TextView title = label("FocusTime", 32, WHITE, true);
-        TextView slogan = label("Study now. Enjoy later.", 16, GREY, false);
-        for (TextView t : new TextView[]{title, slogan}) {
-            t.setGravity(Gravity.CENTER);
-            t.setPadding(0, dp(12), 0, 0);
-            t.setAlpha(0f);
-            intro.addView(t);
-        }
+        intro.addView(new BlockIntroView(this));
+        TextView slogan = label("Study now. Enjoy later.", 17, GREY, false);
+        slogan.setGravity(Gravity.CENTER);
+        slogan.setAlpha(0f);
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        p.bottomMargin = dp(80);
+        intro.addView(slogan, p);
         frame.addView(intro);
-        logo.setScaleX(0.3f);
-        logo.setScaleY(0.3f);
-        logo.animate().scaleX(1f).scaleY(1f).rotationBy(360f).setDuration(800).start();
-        title.animate().alpha(1f).setStartDelay(500).setDuration(500).start();
-        slogan.animate().alpha(1f).setStartDelay(900).setDuration(500).start();
+        slogan.animate().alpha(1f).setStartDelay(2200).setDuration(500).start();
         Runnable close = () -> intro.animate().alpha(0f).setDuration(300)
                 .withEndAction(() -> frame.removeView(intro)).start();
         intro.setOnClickListener(v -> close.run());
-        intro.postDelayed(close, 2200);
+        intro.postDelayed(close, 3600);
     }
 
     @Override protected void onResume() {
@@ -107,16 +99,29 @@ public class MainActivity extends Activity {
         button(second, "Choose apps", ACCENT, this::pickApps);
 
         section("3. Plan your day");
-        root.addView(label("Tap a block to edit it. Apps are blocked only during 🔒 blocks. "
-                + "Weekend is Friday and Saturday.", 14, GREY, false));
-        LinearLayout tabs = new LinearLayout(this);
-        tab(tabs, "School day", true);
-        tab(tabs, "Weekend", false);
-        root.addView(tabs, spaced());
+        root.addView(label("Pick a day and give it its own routine. Tap a block to edit it. "
+                + "Apps are blocked only during 🔒 blocks.", 14, GREY, false));
+        HorizontalScrollView strip = new HorizontalScrollView(this);
+        strip.setHorizontalScrollBarEnabled(false);
+        LinearLayout chips = new LinearLayout(this);
+        strip.addView(chips);
+        View selectedChip = null;
+        for (int day = 1; day <= 7; day++) {
+            View chip = dayChip(chips, day);
+            if (day == selectedDay) selectedChip = chip;
+        }
+        root.addView(strip, spaced());
+        final View target = selectedChip;
+        strip.post(() -> strip.scrollTo(target.getLeft() - (strip.getWidth() - target.getWidth()) / 2, 0));
+
+        root.addView(label(DAYS[selectedDay - 1] + (selectedDay == Store.today() ? " (today)" : ""),
+                18, WHITE, true), spaced());
 
         List<Store.Item> items = Store.items(this);
+        int shown = 0;
         for (Store.Item item : items) {
-            if (item.school != schoolTab) continue;
+            if (item.day != selectedDay) continue;
+            shown++;
             LinearLayout c = card(new int[]{CARD, CARD});
             c.addView(label(item.name, 17, WHITE, true));
             c.addView(label(time(item.start) + " – " + time(item.end), 15, GREY, false));
@@ -124,21 +129,51 @@ public class MainActivity extends Activity {
                     item.lock ? ORANGE : GREEN, false));
             c.setOnClickListener(v -> edit(items, item));
         }
+        if (shown == 0) root.addView(label("Nothing planned for this day yet.", 15, GREY, false), spaced());
         button(root, "+ Add block", ACCENT, () -> {
             // Saved only if the user presses Save.
-            Store.Item item = new Store.Item("New block", 1200, 1260, schoolTab, true);
+            Store.Item item = new Store.Item("New block", selectedDay, 1200, 1260, true);
             edit(items, item);
         });
+        if (shown > 0) button(root, "Copy this day to other days", CARD, () -> copyDay(items));
     }
 
-    private void tab(LinearLayout tabs, String name, boolean school) {
-        Button b = button(tabs, name, schoolTab == school ? ACCENT : CARD, () -> {
-            schoolTab = school;
+    private View dayChip(LinearLayout chips, int day) {
+        Button b = button(chips, DAYS[day - 1].substring(0, 3),
+                day == selectedDay ? ACCENT : CARD, () -> {
+            selectedDay = day;
             draw();
         });
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(48), 1);
-        p.setMargins(dp(4), 0, dp(4), 0);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(68), dp(48));
+        p.setMargins(0, 0, dp(8), 0);
         b.setLayoutParams(p);
+        return b;
+    }
+
+    /** Replaces the routine of the chosen days with a copy of the selected day. */
+    private void copyDay(List<Store.Item> items) {
+        int from = selectedDay;
+        List<Integer> others = new ArrayList<>();
+        for (int day = 1; day <= 7; day++) if (day != from) others.add(day);
+        String[] names = new String[others.size()];
+        boolean[] checked = new boolean[others.size()];
+        for (int i = 0; i < names.length; i++) names[i] = DAYS[others.get(i) - 1];
+        new AlertDialog.Builder(this).setTitle("Replace these days with " + DAYS[from - 1])
+                .setMultiChoiceItems(names, checked, (d, i, value) -> checked[i] = value)
+                .setPositiveButton("Copy", (d, w) -> {
+                    List<Store.Item> source = new ArrayList<>();
+                    for (Store.Item item : items) if (item.day == from) source.add(item);
+                    for (int i = 0; i < checked.length; i++) {
+                        if (!checked[i]) continue;
+                        int day = others.get(i);
+                        items.removeIf(item -> item.day == day);
+                        for (Store.Item s : source)
+                            items.add(new Store.Item(s.name, day, s.start, s.end, s.lock));
+                    }
+                    Store.save(this, items);
+                    draw();
+                })
+                .setNegativeButton("Cancel", null).show();
     }
 
     private int dp(int value) {
